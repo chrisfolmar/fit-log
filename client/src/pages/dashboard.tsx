@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Activity, Dumbbell, Clock, Flame, TrendingUp, Plus } from "lucide-react";
 import { Link } from "wouter";
+import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +29,11 @@ export default function Dashboard() {
   const recentWorkouts = workouts?.slice(0, 5) || [];
 
   return (
+    <>
+    <Helmet>
+      <title>Dashboard - FitLog</title>
+      <meta name="description" content="View your workout summary, recent activity, and fitness stats at a glance." />
+    </Helmet>
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-6">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
@@ -129,5 +135,6 @@ export default function Dashboard() {
         )}
       </div>
     </div>
+    </>
   );
 }

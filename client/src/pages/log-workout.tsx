@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { z } from "zod";
 import { Plus, Trash2, GripVertical, Save } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -115,6 +116,11 @@ export default function LogWorkout() {
   const selectedType = form.watch("type");
 
   return (
+    <>
+    <Helmet>
+      <title>Log Workout - FitLog</title>
+      <meta name="description" content="Log a new workout session with exercises, sets, reps, weight, distance, and duration tracking." />
+    </Helmet>
     <div className="p-4 md:p-6 max-w-3xl mx-auto space-y-4">
       <div>
         <h1 className="text-2xl font-bold tracking-tight" data-testid="text-log-title">Log Workout</h1>
@@ -260,6 +266,7 @@ export default function LogWorkout() {
                         type="button"
                         variant="ghost"
                         size="icon"
+                        aria-label={`Remove exercise ${index + 1}`}
                         onClick={() => remove(index)}
                         data-testid={`button-remove-exercise-${index}`}
                       >
@@ -417,5 +424,6 @@ export default function LogWorkout() {
         </form>
       </Form>
     </div>
+    </>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dumbbell, Search, Plus, Filter } from "lucide-react";
 import { Link } from "wouter";
+import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,6 +34,11 @@ export default function Workouts() {
   }) || [];
 
   return (
+    <>
+    <Helmet>
+      <title>Workouts - FitLog</title>
+      <meta name="description" content="Browse, search, and filter all your logged workouts. View details for strength, cardio, flexibility, and mixed sessions." />
+    </Helmet>
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
@@ -113,5 +119,6 @@ export default function Workouts() {
         </div>
       )}
     </div>
+    </>
   );
 }

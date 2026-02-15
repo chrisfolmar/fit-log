@@ -30,6 +30,7 @@ import {
   Zap,
   Award,
 } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -162,6 +163,11 @@ export default function Analytics() {
   };
 
   return (
+    <>
+    <Helmet>
+      <title>Analytics - FitLog</title>
+      <meta name="description" content="Visualize your fitness trends, track personal records, and analyze workout patterns with detailed charts and insights." />
+    </Helmet>
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-6">
       <div>
         <h1
@@ -605,5 +611,6 @@ export default function Analytics() {
         </>
       )}
     </div>
+    </>
   );
 }

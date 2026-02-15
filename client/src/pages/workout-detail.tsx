@@ -16,6 +16,7 @@ import {
   Route as RouteIcon,
 } from "lucide-react";
 import { Link } from "wouter";
+import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -171,10 +172,15 @@ export default function WorkoutDetail() {
   const workoutDate = new Date(workout.date);
 
   return (
+    <>
+    <Helmet>
+      <title>{workout.name} - FitLog</title>
+      <meta name="description" content={`${workout.name} - ${config.label} workout with ${workout.exercises.length} exercise${workout.exercises.length !== 1 ? "s" : ""}. View full details and stats.`} />
+    </Helmet>
     <div className="p-4 md:p-6 max-w-3xl mx-auto space-y-4">
       <div className="flex items-center gap-2">
         <Link href="/workouts">
-          <Button variant="ghost" size="icon" data-testid="button-back">
+          <Button variant="ghost" size="icon" aria-label="Back to workouts" data-testid="button-back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
         </Link>
@@ -191,7 +197,7 @@ export default function WorkoutDetail() {
         </div>
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="ghost" size="icon" data-testid="button-delete-workout">
+            <Button variant="ghost" size="icon" aria-label="Delete workout" data-testid="button-delete-workout">
               <Trash2 className="h-4 w-4 text-muted-foreground" />
             </Button>
           </AlertDialogTrigger>
@@ -267,5 +273,6 @@ export default function WorkoutDetail() {
         </CardContent>
       </Card>
     </div>
+    </>
   );
 }

@@ -16,12 +16,12 @@ export interface IStorage {
   createWorkout(workout: InsertWorkout, exerciseList: InsertExercise[]): Promise<WorkoutWithExercises>;
   deleteWorkout(id: string): Promise<void>;
   getAnalytics(types?: string[]): Promise<{
-    summary: { totalWorkouts: number; totalDuration: number; totalCalories: number; totalExercises: number; avgDuration: number; avgCalories: number };
+    summary: { totalWorkouts: number; totalDuration: number; totalCalories: number; avgDuration: number; streak: number; bestWeekCount: number };
     weeklyTrends: Array<{ week: string; workouts: number; duration: number; calories: number; volume: number }>;
     typeDistribution: Array<{ type: string; count: number }>;
-    categoryBreakdown: Array<{ category: string; count: number }>;
-    topExercises: Array<{ name: string; count: number }>;
-    personalRecords: Array<{ exercise: string; value: number; unit: string; date: string }>;
+    muscleGroupBalance: Array<{ group: string; volume: number }>;
+    personalRecords: Array<{ exercise: string; value: number; unit: string; type: string; date: string }>;
+    exerciseProgress: Array<{ name: string; dataPoints: Array<{ date: string; value: number; unit: string }> }>;
   }>;
   getStats(): Promise<{
     totalWorkouts: number;
@@ -166,56 +166,140 @@ export class DatabaseStorage implements IStorage {
       {} as Record<string, number>
     );
 
-    const categoryBreakdown = filteredExercises.reduce(
-      (acc, ex) => {
-        acc[ex.category] = (acc[ex.category] || 0) + 1;
-        return acc;
-      },
-      {} as Record<string, number>
-    );
-
-    const exerciseFrequency: Record<string, number> = {};
+    const muscleGroupBalance: Record<string, number> = {};
     for (const ex of filteredExercises) {
-      exerciseFrequency[ex.name] = (exerciseFrequency[ex.name] || 0) + 1;
+      const group = ex.category === "push" || ex.category === "pull" || ex.category === "legs" || ex.category === "core"
+        ? ex.category
+        : ex.category === "cardio" ? "cardio"
+        : ex.category === "flexibility" ? "flexibility"
+        : "other";
+      const volume = ex.weight && ex.sets && ex.reps
+        ? ex.sets * ex.reps * ex.weight
+        : ex.sets && ex.reps
+        ? ex.sets * ex.reps
+        : 1;
+      muscleGroupBalance[group] = (muscleGroupBalance[group] || 0) + volume;
     }
-    const topExercises = Object.entries(exerciseFrequency)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .map(([name, count]) => ({ name, count }));
 
-    const personalRecords: Array<{ exercise: string; value: number; unit: string; date: string }> = [];
-    const prMap = new Map<string, { value: number; date: string }>();
+    const personalRecords: Array<{ exercise: string; value: number; unit: string; type: string; date: string }> = [];
+    const weightPRs = new Map<string, { value: number; date: string }>();
+    const distancePRs = new Map<string, { value: number; date: string }>();
+    const durationPRs = new Map<string, { value: number; date: string }>();
+
     for (const ex of filteredExercises) {
+      const workout = filtered.find((w) => w.id === ex.workoutId);
+      const dateStr = workout?.date?.toISOString() || "";
+
       if (ex.weight && ex.weight > 0) {
-        const current = prMap.get(ex.name);
-        const workout = filtered.find((w) => w.id === ex.workoutId);
+        const current = weightPRs.get(ex.name);
         if (!current || ex.weight > current.value) {
-          prMap.set(ex.name, {
+          weightPRs.set(ex.name, { value: ex.weight, date: dateStr });
+        }
+      }
+      if (ex.distance && ex.distance > 0) {
+        const current = distancePRs.get(ex.name);
+        if (!current || ex.distance > current.value) {
+          distancePRs.set(ex.name, { value: ex.distance, date: dateStr });
+        }
+      }
+      if (ex.duration && ex.duration > 0) {
+        const current = durationPRs.get(ex.name);
+        if (!current || ex.duration > current.value) {
+          durationPRs.set(ex.name, { value: ex.duration, date: dateStr });
+        }
+      }
+    }
+
+    weightPRs.forEach((val, name) => {
+      personalRecords.push({ exercise: name, value: val.value, unit: "kg", type: "weight", date: val.date });
+    });
+    distancePRs.forEach((val, name) => {
+      personalRecords.push({ exercise: name, value: val.value, unit: "km", type: "distance", date: val.date });
+    });
+    durationPRs.forEach((val, name) => {
+      if (!weightPRs.has(name) && !distancePRs.has(name)) {
+        personalRecords.push({ exercise: name, value: val.value, unit: "min", type: "duration", date: val.date });
+      }
+    });
+    personalRecords.sort((a, b) => {
+      if (a.type !== b.type) return a.type === "weight" ? -1 : b.type === "weight" ? 1 : 0;
+      return b.value - a.value;
+    });
+
+    const exerciseProgress: Record<string, Array<{ date: string; value: number; unit: string }>> = {};
+    for (const w of [...filtered].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())) {
+      const exs = exercisesByWorkout.get(w.id) || [];
+      for (const ex of exs) {
+        if (ex.weight && ex.weight > 0) {
+          if (!exerciseProgress[ex.name]) exerciseProgress[ex.name] = [];
+          exerciseProgress[ex.name].push({
+            date: w.date.toISOString(),
             value: ex.weight,
-            date: workout?.date?.toISOString() || "",
+            unit: "kg",
+          });
+        } else if (ex.distance && ex.distance > 0) {
+          if (!exerciseProgress[ex.name]) exerciseProgress[ex.name] = [];
+          exerciseProgress[ex.name].push({
+            date: w.date.toISOString(),
+            value: ex.distance,
+            unit: "km",
+          });
+        } else if (ex.duration && ex.duration > 0) {
+          if (!exerciseProgress[ex.name]) exerciseProgress[ex.name] = [];
+          exerciseProgress[ex.name].push({
+            date: w.date.toISOString(),
+            value: ex.duration,
+            unit: "min",
           });
         }
       }
     }
-    prMap.forEach((val, name) => {
-      personalRecords.push({ exercise: name, value: val.value, unit: "kg", date: val.date });
-    });
-    personalRecords.sort((a, b) => b.value - a.value);
+    const progressExercises = Object.entries(exerciseProgress)
+      .filter(([_, points]) => points.length >= 2)
+      .sort((a, b) => b[1].length - a[1].length)
+      .slice(0, 8)
+      .map(([name, dataPoints]) => ({ name, dataPoints }));
+
+    let streak = 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const checkDate = new Date(today);
+    for (let i = 0; i < 365; i++) {
+      const dayStart = new Date(checkDate);
+      const dayEnd = new Date(checkDate);
+      dayEnd.setDate(dayEnd.getDate() + 1);
+      const hasWorkout = filtered.some((w) => {
+        const d = new Date(w.date);
+        return d >= dayStart && d < dayEnd;
+      });
+      if (hasWorkout) {
+        streak++;
+        checkDate.setDate(checkDate.getDate() - 1);
+      } else if (i === 0) {
+        checkDate.setDate(checkDate.getDate() - 1);
+        continue;
+      } else {
+        break;
+      }
+    }
+
+    let bestWeekCount = 0;
+    for (const count of Object.values(weeklyFrequency)) {
+      if (count > bestWeekCount) bestWeekCount = count;
+    }
 
     const totalWorkouts = filtered.length;
     const totalDuration = filtered.reduce((s, w) => s + (w.duration || 0), 0);
     const totalCalories = filtered.reduce((s, w) => s + (w.caloriesBurned || 0), 0);
-    const totalExercises = filteredExercises.length;
     const avgDuration = totalWorkouts > 0 ? Math.round(totalDuration / totalWorkouts) : 0;
-    const avgCalories = totalWorkouts > 0 ? Math.round(totalCalories / totalWorkouts) : 0;
 
     return {
-      summary: { totalWorkouts, totalDuration, totalCalories, totalExercises, avgDuration, avgCalories },
+      summary: { totalWorkouts, totalDuration, totalCalories, avgDuration, streak, bestWeekCount },
       weeklyTrends,
       typeDistribution: Object.entries(typeDistribution).map(([type, count]) => ({ type, count })),
-      categoryBreakdown: Object.entries(categoryBreakdown).map(([category, count]) => ({ category, count })),
-      topExercises,
-      personalRecords: personalRecords.slice(0, 10),
+      muscleGroupBalance: Object.entries(muscleGroupBalance).map(([group, volume]) => ({ group, volume })),
+      personalRecords: personalRecords.slice(0, 12),
+      exerciseProgress: progressExercises,
     };
   }
 

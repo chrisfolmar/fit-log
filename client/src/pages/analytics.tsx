@@ -14,19 +14,32 @@ import {
   Pie,
   Cell,
   Legend,
+  RadarChart,
+  Radar,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
 } from "recharts";
 import {
   Dumbbell,
   Clock,
   Flame,
-  Target,
   Trophy,
   TrendingUp,
   BarChart3,
+  Zap,
+  Award,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { StatCard } from "@/components/stat-card";
 import { WORKOUT_TYPES, formatDuration } from "@/lib/constants";
 
@@ -35,9 +48,9 @@ type AnalyticsData = {
     totalWorkouts: number;
     totalDuration: number;
     totalCalories: number;
-    totalExercises: number;
     avgDuration: number;
-    avgCalories: number;
+    streak: number;
+    bestWeekCount: number;
   };
   weeklyTrends: Array<{
     week: string;
@@ -47,13 +60,17 @@ type AnalyticsData = {
     volume: number;
   }>;
   typeDistribution: Array<{ type: string; count: number }>;
-  categoryBreakdown: Array<{ category: string; count: number }>;
-  topExercises: Array<{ name: string; count: number }>;
+  muscleGroupBalance: Array<{ group: string; volume: number }>;
   personalRecords: Array<{
     exercise: string;
     value: number;
     unit: string;
+    type: string;
     date: string;
+  }>;
+  exerciseProgress: Array<{
+    name: string;
+    dataPoints: Array<{ date: string; value: number; unit: string }>;
   }>;
 };
 
@@ -67,13 +84,27 @@ const PIE_COLORS = [
   "hsl(0, 0%, 55%)",
 ];
 
+const PROGRESS_COLORS = [
+  "hsl(160, 84%, 39%)",
+  "hsl(200, 80%, 50%)",
+  "hsl(280, 65%, 55%)",
+  "hsl(35, 90%, 55%)",
+  "hsl(340, 75%, 55%)",
+];
+
 function formatWeekLabel(dateStr: string) {
   const d = new Date(dateStr + "T00:00:00");
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
+function formatProgressDate(dateStr: string) {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
 export default function Analytics() {
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  const [selectedExercise, setSelectedExercise] = useState<string>("all");
 
   const typesParam = selectedTypes.length > 0 ? selectedTypes.join(",") : "";
   const queryPath = typesParam
@@ -105,7 +136,7 @@ export default function Analytics() {
     mixed: "Mixed",
   };
 
-  const categoryLabels: Record<string, string> = {
+  const muscleGroupLabels: Record<string, string> = {
     push: "Push",
     pull: "Pull",
     legs: "Legs",
@@ -113,6 +144,21 @@ export default function Analytics() {
     cardio: "Cardio",
     flexibility: "Flexibility",
     other: "Other",
+  };
+
+  const progressChartData = useMemo(() => {
+    if (!data?.exerciseProgress) return [];
+    if (selectedExercise === "all") return data.exerciseProgress;
+    return data.exerciseProgress.filter((e) => e.name === selectedExercise);
+  }, [data?.exerciseProgress, selectedExercise]);
+
+  const prIcon = (type: string) => {
+    switch (type) {
+      case "weight": return Dumbbell;
+      case "distance": return TrendingUp;
+      case "duration": return Clock;
+      default: return Trophy;
+    }
   };
 
   return (
@@ -187,22 +233,22 @@ export default function Analytics() {
               icon={Dumbbell}
             />
             <StatCard
+              title="Current Streak"
+              value={data.summary.streak > 0 ? `${data.summary.streak} day${data.summary.streak !== 1 ? "s" : ""}` : "0"}
+              subtitle={data.summary.streak > 0 ? "keep it up" : "get started"}
+              icon={Zap}
+            />
+            <StatCard
+              title="Best Week"
+              value={`${data.summary.bestWeekCount} workout${data.summary.bestWeekCount !== 1 ? "s" : ""}`}
+              subtitle="personal best"
+              icon={Award}
+            />
+            <StatCard
               title="Total Time"
               value={formatDuration(data.summary.totalDuration)}
               subtitle="logged"
               icon={Clock}
-            />
-            <StatCard
-              title="Calories Burned"
-              value={data.summary.totalCalories.toLocaleString()}
-              subtitle="total"
-              icon={Flame}
-            />
-            <StatCard
-              title="Exercises Done"
-              value={data.summary.totalExercises}
-              subtitle="total"
-              icon={Target}
             />
             <StatCard
               title="Avg Duration"
@@ -211,9 +257,9 @@ export default function Analytics() {
               icon={TrendingUp}
             />
             <StatCard
-              title="Avg Calories"
-              value={data.summary.avgCalories}
-              subtitle="per workout"
+              title="Calories Burned"
+              value={data.summary.totalCalories.toLocaleString()}
+              subtitle="total"
               icon={Flame}
             />
           </div>
@@ -223,7 +269,7 @@ export default function Analytics() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-base flex items-center gap-2">
                   <BarChart3 className="h-4 w-4 text-muted-foreground" />
-                  Workout Frequency
+                  Weekly Activity
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-0" data-testid="chart-frequency">
@@ -249,11 +295,18 @@ export default function Analytics() {
                           fontSize: "12px",
                         }}
                       />
+                      <Legend />
                       <Bar
                         dataKey="workouts"
                         fill="hsl(160, 84%, 39%)"
                         radius={[4, 4, 0, 0]}
                         name="Workouts"
+                      />
+                      <Bar
+                        dataKey="duration"
+                        fill="hsl(200, 80%, 50%)"
+                        radius={[4, 4, 0, 0]}
+                        name="Duration (min)"
                       />
                     </BarChart>
                   </ResponsiveContainer>
@@ -262,32 +315,58 @@ export default function Analytics() {
             </Card>
           )}
 
-          {formattedTrends.length > 0 && (
+          {data.exerciseProgress.length === 0 && data.summary.totalWorkouts > 0 && (
+            <Card>
+              <CardContent className="p-6 text-center">
+                <TrendingUp className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm font-medium">Exercise Progress</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Log the same exercise across multiple workouts to see your progress over time
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {data.exerciseProgress.length > 0 && (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                  Duration & Calories Over Time
-                </CardTitle>
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                    Exercise Progress
+                  </CardTitle>
+                  <Select
+                    value={selectedExercise}
+                    onValueChange={setSelectedExercise}
+                  >
+                    <SelectTrigger className="w-48" data-testid="select-exercise-progress">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All exercises</SelectItem>
+                      {data.exerciseProgress.map((ex) => (
+                        <SelectItem key={ex.name} value={ex.name}>
+                          {ex.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </CardHeader>
-              <CardContent className="pt-0" data-testid="chart-trends">
-                <div className="h-64">
+              <CardContent className="pt-0" data-testid="chart-exercise-progress">
+                <div className="h-72">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={formattedTrends}>
+                    <LineChart>
                       <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                       <XAxis
-                        dataKey="label"
+                        dataKey="date"
                         className="text-xs fill-muted-foreground"
                         tick={{ fontSize: 11 }}
+                        tickFormatter={formatProgressDate}
+                        type="category"
+                        allowDuplicatedCategory={false}
                       />
                       <YAxis
-                        yAxisId="left"
-                        className="text-xs fill-muted-foreground"
-                        tick={{ fontSize: 11 }}
-                      />
-                      <YAxis
-                        yAxisId="right"
-                        orientation="right"
                         className="text-xs fill-muted-foreground"
                         tick={{ fontSize: 11 }}
                       />
@@ -298,26 +377,26 @@ export default function Analytics() {
                           borderRadius: "6px",
                           fontSize: "12px",
                         }}
+                        labelFormatter={formatProgressDate}
+                        formatter={(val: number, _name: string, props: any) => {
+                          const unit = props?.payload?.unit || "";
+                          return [`${val} ${unit}`, props?.name || ""];
+                        }}
                       />
                       <Legend />
-                      <Line
-                        yAxisId="left"
-                        type="monotone"
-                        dataKey="duration"
-                        stroke="hsl(200, 80%, 50%)"
-                        strokeWidth={2}
-                        dot={{ r: 3 }}
-                        name="Duration (min)"
-                      />
-                      <Line
-                        yAxisId="right"
-                        type="monotone"
-                        dataKey="calories"
-                        stroke="hsl(35, 90%, 55%)"
-                        strokeWidth={2}
-                        dot={{ r: 3 }}
-                        name="Calories"
-                      />
+                      {progressChartData.map((ex, i) => (
+                        <Line
+                          key={ex.name}
+                          data={ex.dataPoints}
+                          type="monotone"
+                          dataKey="value"
+                          stroke={PROGRESS_COLORS[i % PROGRESS_COLORS.length]}
+                          strokeWidth={2}
+                          dot={{ r: 4 }}
+                          name={ex.name}
+                          connectNulls
+                        />
+                      ))}
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -326,11 +405,11 @@ export default function Analytics() {
           )}
 
           <div className="grid md:grid-cols-2 gap-4">
-            {data.typeDistribution.length > 0 && (
+            {data.typeDistribution.length > 1 && selectedTypes.length === 0 && (
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">
-                    Workout Type Distribution
+                    Workout Mix
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-0" data-testid="chart-type-distribution">
@@ -372,37 +451,42 @@ export default function Analytics() {
               </Card>
             )}
 
-            {data.categoryBreakdown.length > 0 && (
+            {data.muscleGroupBalance.length > 1 && (
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">
-                    Exercise Categories
+                    Training Balance
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-0" data-testid="chart-categories">
+                <CardContent className="pt-0" data-testid="chart-muscle-balance">
                   <div className="h-56">
                     <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={data.categoryBreakdown.map((d) => ({
-                            ...d,
-                            label:
-                              categoryLabels[d.category] || d.category,
-                          }))}
-                          dataKey="count"
-                          nameKey="label"
-                          cx="50%"
-                          cy="50%"
-                          outerRadius={80}
-                          innerRadius={40}
-                        >
-                          {data.categoryBreakdown.map((_, i) => (
-                            <Cell
-                              key={i}
-                              fill={PIE_COLORS[i % PIE_COLORS.length]}
-                            />
-                          ))}
-                        </Pie>
+                      <RadarChart
+                        data={data.muscleGroupBalance.map((d) => ({
+                          ...d,
+                          label: muscleGroupLabels[d.group] || d.group,
+                        }))}
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={80}
+                      >
+                        <PolarGrid className="stroke-border" />
+                        <PolarAngleAxis
+                          dataKey="label"
+                          className="text-xs fill-muted-foreground"
+                          tick={{ fontSize: 11 }}
+                        />
+                        <PolarRadiusAxis
+                          className="text-xs fill-muted-foreground"
+                          tick={{ fontSize: 9 }}
+                        />
+                        <Radar
+                          dataKey="volume"
+                          stroke="hsl(160, 84%, 39%)"
+                          fill="hsl(160, 84%, 39%)"
+                          fillOpacity={0.3}
+                          name="Training Volume"
+                        />
                         <Tooltip
                           contentStyle={{
                             backgroundColor: "hsl(var(--card))",
@@ -411,108 +495,13 @@ export default function Analytics() {
                             fontSize: "12px",
                           }}
                         />
-                        <Legend />
-                      </PieChart>
+                      </RadarChart>
                     </ResponsiveContainer>
                   </div>
                 </CardContent>
               </Card>
             )}
           </div>
-
-          {data.topExercises.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">
-                  Most Frequent Exercises
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0" data-testid="chart-top-exercises">
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart
-                      data={data.topExercises}
-                      layout="vertical"
-                      margin={{ left: 80 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                      <XAxis
-                        type="number"
-                        className="text-xs fill-muted-foreground"
-                        tick={{ fontSize: 11 }}
-                        allowDecimals={false}
-                      />
-                      <YAxis
-                        type="category"
-                        dataKey="name"
-                        className="text-xs fill-muted-foreground"
-                        tick={{ fontSize: 11 }}
-                        width={75}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "6px",
-                          fontSize: "12px",
-                        }}
-                      />
-                      <Bar
-                        dataKey="count"
-                        fill="hsl(200, 80%, 50%)"
-                        radius={[0, 4, 4, 0]}
-                        name="Times Performed"
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {data.personalRecords.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Trophy className="h-4 w-4 text-muted-foreground" />
-                  Personal Records
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0" data-testid="section-personal-records">
-                <div className="space-y-2">
-                  {data.personalRecords.map((pr, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between gap-4 py-2 border-b last:border-0"
-                      data-testid={`pr-row-${i}`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-lg font-bold text-muted-foreground w-6 text-right shrink-0">
-                          {i + 1}
-                        </span>
-                        <span className="font-medium truncate">
-                          {pr.exercise}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-semibold">
-                          {pr.value} {pr.unit}
-                        </span>
-                        {pr.date && (
-                          <span className="text-xs text-muted-foreground">
-                            {new Date(pr.date).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "numeric",
-                            })}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
 
           {formattedTrends.length > 0 && formattedTrends.some((t) => t.volume > 0) && (
             <Card>
@@ -544,17 +533,71 @@ export default function Analytics() {
                           fontSize: "12px",
                         }}
                         formatter={(val: number) =>
-                          `${val.toLocaleString()} kg`
+                          val.toLocaleString()
                         }
                       />
                       <Bar
                         dataKey="volume"
                         fill="hsl(280, 65%, 55%)"
                         radius={[4, 4, 0, 0]}
-                        name="Volume (sets x reps x weight)"
+                        name="Volume (sets x reps x weight in kg)"
                       />
                     </BarChart>
                   </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {data.personalRecords.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Trophy className="h-4 w-4 text-muted-foreground" />
+                  Personal Records
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0" data-testid="section-personal-records">
+                <div className="space-y-1">
+                  {data.personalRecords.map((pr, i) => {
+                    const Icon = prIcon(pr.type);
+                    return (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between gap-4 py-2.5 border-b last:border-0"
+                        data-testid={`pr-row-${i}`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex items-center justify-center w-7 h-7 rounded-md bg-muted shrink-0">
+                            <Icon className="h-3.5 w-3.5 text-muted-foreground" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-medium truncate block text-sm">
+                              {pr.exercise}
+                            </span>
+                            <span className="text-xs text-muted-foreground capitalize">
+                              {pr.type === "weight" ? "heaviest lift" : pr.type === "distance" ? "longest distance" : "longest duration"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-semibold text-sm">
+                            {pr.type === "distance"
+                              ? `${pr.value >= 1 ? pr.value.toFixed(1) : (pr.value * 1000).toFixed(0)} ${pr.value >= 1 ? "km" : "m"}`
+                              : `${pr.value} ${pr.unit}`}
+                          </span>
+                          {pr.date && (
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(pr.date).toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>

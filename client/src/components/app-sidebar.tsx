@@ -1,4 +1,4 @@
-import { LayoutDashboard, Dumbbell, Plus, Activity } from "lucide-react";
+import { LayoutDashboard, Dumbbell, Plus, Activity, BarChart3 } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import {
   Sidebar,
@@ -16,6 +16,7 @@ import {
 const navItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "Workouts", url: "/workouts", icon: Dumbbell },
+  { title: "Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Log Workout", url: "/log", icon: Plus },
 ];
 
@@ -25,7 +26,7 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="p-4">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center justify-center w-8 h-8 rounded-md bg-primary">
             <Activity className="h-4 w-4 text-primary-foreground" />
           </div>

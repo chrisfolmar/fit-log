@@ -67,6 +67,18 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/analytics", async (req, res) => {
+    try {
+      const typesParam = req.query.types as string | undefined;
+      const types = typesParam ? typesParam.split(",").filter(Boolean) : undefined;
+      const analytics = await storage.getAnalytics(types);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching analytics:", error);
+      res.status(500).json({ message: "Failed to fetch analytics" });
+    }
+  });
+
   app.get("/api/stats", async (_req, res) => {
     try {
       const stats = await storage.getStats();

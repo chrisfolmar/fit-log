@@ -11,6 +11,7 @@ import Dashboard from "@/pages/dashboard";
 import Workouts from "@/pages/workouts";
 import LogWorkout from "@/pages/log-workout";
 import WorkoutDetail from "@/pages/workout-detail";
+import Analytics from "@/pages/analytics";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -19,6 +20,7 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/workouts" component={Workouts} />
       <Route path="/log" component={LogWorkout} />
+      <Route path="/analytics" component={Analytics} />
       <Route path="/workouts/:id" component={WorkoutDetail} />
       <Route component={NotFound} />
     </Switch>
